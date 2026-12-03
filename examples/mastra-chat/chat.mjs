@@ -75,7 +75,7 @@ async function main() {
   }
   const key = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
-  if (noAi && !demo) {
+  async function guidedComparison() {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     const lines = rl[Symbol.asyncIterator]();
     const ask = async (label) => {
@@ -120,6 +120,7 @@ async function main() {
     }
     return;
   }
+  if (noAi && !demo) return await guidedComparison();
   const useAi = !noAi && Boolean(key && model);
   if (!useAi && !demo) throw new Error('Set GEMINI_API_KEY and GEMINI_MODEL, or use --demo --no-ai.');
   if (useAi) {
@@ -213,6 +214,7 @@ async function main() {
         evidence = parsed.data;
       }
     }
+    if (!demo && !evidence && !consulted) return 'guided';
     if (!evidence) {
       console.log(unavailable);
       return false;
@@ -245,7 +247,12 @@ async function main() {
         console.log('Enter a question of 1–1000 characters.');
         continue;
       }
-      await answer(question);
+      if (await answer(question) === 'guided') {
+        console.log('No comparison was started. Let’s choose the inputs directly.');
+        rl.close();
+        await guidedComparison();
+        break;
+      }
     }
   } finally {
     rl.close();
