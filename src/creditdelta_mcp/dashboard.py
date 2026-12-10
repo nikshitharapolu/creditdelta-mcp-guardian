@@ -221,7 +221,11 @@ def company_analysis(sec: SECClient, executor: GuardedExecutor) -> None:
             st.metric("Percentage change", "N/A" if percent is None else f"{percent:+.2f}%")
             st.caption(f"Absolute change: {money(result['absolute_change'])} · {result['direction'].title()}")
             with st.expander("SEC filing evidence"):
-                st.json(result["evidence"])
+                filing_evidence = result.get("evidence")
+                if filing_evidence:
+                    st.json(filing_evidence)
+                else:
+                    st.caption("Filing evidence is unavailable for this comparison.")
 
     st.divider()
     st.subheader("Create your report")
