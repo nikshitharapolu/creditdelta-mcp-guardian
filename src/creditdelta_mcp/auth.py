@@ -37,19 +37,22 @@ def show_account():
             st.warning("Your login could not be verified. Please sign in again.")
 
     if user:
-        st.caption(f"Signed in: {user.email}")
+        with st.popover("Account", use_container_width=True):
+            st.caption(f"Signed in: {user.email}")
 
-        if st.button("Sign out", key="account_sign_out"):
-            try:
-                client.auth.sign_out()
-            except Exception:
-                pass
-            st.session_state.clear()
-            st.rerun()
+            if st.button("Sign out", key="account_sign_out"):
+                try:
+                    client.auth.sign_out()
+                except Exception:
+                    pass
+                st.session_state.clear()
+                st.rerun()
+
 
         return user
 
-    with st.expander("Sign in / Create account"):
+    with st.popover("Sign in", use_container_width=True):
+        st.markdown("**Your CreditDelta account**")
         st.caption("Analyze and download without an account. Sign in to save.")
 
         mode = st.radio(

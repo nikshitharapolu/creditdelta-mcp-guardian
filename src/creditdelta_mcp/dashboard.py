@@ -163,18 +163,25 @@ def company_analysis(sec: SECClient, executor: GuardedExecutor) -> None:
         return
     options = {f"{x['name']} ({x['ticker']})": x for x in matches}
     selected = options[st.selectbox("Company", options)]
-    a, b, c = st.columns(3)
-    a.metric("Ticker", selected["ticker"])
-    b.metric("SEC CIK", selected["cik"])
-    c.metric("Source", "SEC Company Facts")
+    st.caption(f"{selected['ticker']} · SEC CIK {selected['cik']} · SEC Company Facts")
 
     with st.form("financial_analysis"):
-        metric = st.selectbox(
-            "Financial metric", list(METRICS), format_func=lambda x: METRIC_LABELS[x]
+        metric_col, period_col, action_col = st.columns(
+            [2, 2, 1.4], vertical_alignment="bottom"
         )
-        form = st.radio("Report period", ["10-Q", "10-K"], horizontal=True,
-                        format_func=lambda value: "Quarterly (10-Q)" if value == "10-Q" else "Annual (10-K)")
-        analyze = st.form_submit_button("Analyze latest periods", type="primary")
+        with metric_col:
+            metric = st.selectbox(
+                "Financial metric", list(METRICS), format_func=lambda x: METRIC_LABELS[x]
+            )
+        with period_col:
+            form = st.selectbox(
+                "Report period", ["10-Q", "10-K"],
+                format_func=lambda value: "Quarterly (10-Q)" if value == "10-Q" else "Annual (10-K)",
+            )
+        with action_col:
+            analyze = st.form_submit_button(
+                "Analyze latest periods", type="primary", use_container_width=True
+            )
     if analyze:
         try:
             with st.spinner("Loading and comparing SEC facts…"):
@@ -195,17 +202,26 @@ def company_analysis(sec: SECClient, executor: GuardedExecutor) -> None:
     st.subheader(f"{result['company']} · {METRIC_LABELS[result['metric']]}")
     current, previous = result["current"], result["previous"]
     percent = result["percent_change"]
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Latest value", money(current["value"]), money(result["absolute_change"]))
-    m2.metric("Previous value", money(previous["value"]))
-    m3.metric("Change", "N/A" if percent is None else f"{percent:+.2f}%")
-    m4.metric("Direction", result["direction"].title())
-    if history:
-        chart = [{"Period": x["end"], "Value": x["value"]} for x in reversed(history["periods"])]
-        st.line_chart(chart, x="Period", y="Value")
-        with st.expander("Period details and SEC evidence"):
-            st.dataframe(history["periods"], use_container_width=True)
-            st.json(result["evidence"])
+    values, evidence = st.columns([3, 2], gap="large")
+    with values:
+        st.markdown("**Reported values**")
+        st.table([
+            {"Period ending": current["end"], "Value": money(current["value"])},
+            {"Period ending": previous["end"], "Value": money(previous["value"])},
+        ])
+        if history:
+            chart = [{"Period": row["end"], "Value": row["value"]}
+                     for row in reversed(history["periods"])]
+            with st.expander("View financial history"):
+                st.line_chart(chart, x="Period", y="Value")
+                st.dataframe(history["periods"], use_container_width=True)
+    with evidence:
+        with st.container(border=True):
+            st.markdown("**Change and sources**")
+            st.metric("Percentage change", "N/A" if percent is None else f"{percent:+.2f}%")
+            st.caption(f"Absolute change: {money(result['absolute_change'])} · {result['direction'].title()}")
+            with st.expander("SEC filing evidence"):
+                st.json(result["evidence"])
 
     st.divider()
     st.subheader("Create your report")
@@ -470,184 +486,143 @@ def security_benchmark(executor: GuardedExecutor) -> None:
     st.caption("Results cover the included cases; they do not prove protection from every attack.")
 
 
+NAVIGATION = ("Ask CreditDelta", "Explore Companies", "My Reports")
+SECURITY_NAVIGATION = ("Security Demo", "Pending Actions & History", "Test Results")
+
+
+def select_page(page: str) -> None:
+    st.session_state.workspace_page = page
+
+
+def navigation_row(pages: tuple[str, ...], active: str, key: str) -> None:
+    with st.container(key=key):
+        for column, page in zip(st.columns(len(pages), gap="small"), pages):
+            column.button(
+                page, key=f"nav_{page}",
+                type="primary" if page == active else "secondary",
+                use_container_width=True,
+                on_click=select_page, args=(page,),
+            )
+
+
 def main() -> None:
     st.set_page_config(page_title="CreditDelta Guardian", page_icon="🛡️", layout="wide")
     configure_sec_identity()
     st.markdown(
         """
         <style>
-        :root { color-scheme: dark; }
-        html, body, #root, .stApp {
-            -webkit-text-size-adjust: 100%;
-            text-size-adjust: 100%;
-            font-synthesis: none;
-            font-size: 18px !important;
+        :root { color-scheme: light; }
+        .stApp, [data-testid="stHeader"] { background: #f1f5fb; }
+        .stMain .block-container {
+            width: min(1160px, calc(100% - 40px));
+            max-width: none;
+            padding: 3.6rem 0 4rem;
         }
-        .block-container {
-            width: calc(100% - 72px) !important;
-            max-width: 1320px !important;
-            margin: 0 auto !important;
-            padding: 34px 0 72px !important;
+        .stMain :is(h1, h2, h3) {
+            letter-spacing: -.045em;
+            line-height: 1.1;
         }
-        .app-hero {
-            padding: 30px 34px;
-            margin-bottom: 32px;
-            border: 1px solid #303b52;
-            border-radius: 18px;
-            background: linear-gradient(135deg, #171f33 0%, #111722 55%, #171b2b 100%);
-            box-shadow: 0 16px 45px rgba(0,0,0,.22);
+        .cd-brand {
+            display: flex; align-items: center; gap: .65rem;
+            color: #192638; font: 750 1.45rem/1.3 system-ui, sans-serif;
+            letter-spacing: -.055em;
         }
-        .hero-badge {
-            display: inline-block;
-            padding: 6px 12px;
-            margin-bottom: 13px;
-            border-radius: 999px;
-            background: rgba(124,140,255,.15);
-            border: 1px solid rgba(124,140,255,.38);
-            color: #b8c1ff;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: .07em;
-            text-transform: uppercase;
+        .cd-mark {
+            display: grid; place-items: center; width: 2rem; height: 2rem;
+            background: #2455bd; color: #ffffff; border-radius: 8px;
         }
-        .app-hero h1 {
-            margin: 0 0 10px;
-            color: #f8f9ff;
-            font-size: 46px !important;
-            line-height: 1.08 !important;
-            letter-spacing: -.035em;
+        .cd-eyebrow {
+            margin: 0 0 .5rem; color: #2455bd;
+            font: 650 .8rem/1.5 ui-monospace, monospace;
+            letter-spacing: .09em; text-transform: uppercase;
         }
-        .app-hero p {
-            max-width: 820px;
-            margin: 0;
-            color: #b9c1d3;
-            font-size: 18px !important;
-            line-height: 1.55 !important;
+        .cd-research-title {
+            margin: 0; color: #192638;
+            font: 750 clamp(2.8rem, 7vw, 5.4rem)/1 system-ui, sans-serif;
+            letter-spacing: -.075em;
         }
-        h1 { font-size: 46px !important; line-height: 1.1 !important; }
-        h2 { margin-top: 4px !important; font-size: 31px !important; line-height: 1.25 !important; }
-        h3 { font-size: 23px !important; line-height: 1.3 !important; }
-        p, li, .stMarkdown p {
-            font-size: 18px !important;
-            line-height: 1.6 !important;
+        .st-key-cd_primary_nav, .st-key-cd_security_nav {
+            padding-bottom: .65rem;
+            border-bottom: 1px solid #cbd8eb;
         }
-        label, [data-testid="stWidgetLabel"] p {
-            font-size: 17px !important;
-            font-weight: 650 !important;
-            color: #e7eaf3 !important;
+        :is(.st-key-cd_primary_nav, .st-key-cd_security_nav) button {
+            min-height: 44px; white-space: normal; border-radius: 8px;
         }
-        [data-testid="stCaptionContainer"] p {
-            color: #aeb6c8 !important;
-            font-size: 16px !important;
-            line-height: 1.55 !important;
+        .stMain [data-testid="stMetric"] {
+            padding: 1rem; border: 1px solid #cbd8eb; border-radius: 12px;
+            background: #ffffff;
         }
-        [data-testid="stSidebar"] {
-            min-width: 300px !important;
-            max-width: 300px !important;
-            background: #151c2b !important;
-            border-right: 1px solid #2c3549 !important;
+        .stMain [data-testid="stMetricValue"] {
+            font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums;
         }
-        [data-testid="stSidebar"] > div:first-child { padding: 34px 22px !important; }
-        [data-testid="stSidebar"] h2 { font-size: 25px !important; }
-        [data-testid="stSidebar"] label,
-        [data-testid="stSidebar"] p {
-            font-size: 16px !important;
-            line-height: 1.45 !important;
+        .st-key-cd_masthead { padding: .3rem 0 .8rem; }
+        .cd-hero {
+            padding: clamp(1.5rem, 5vw, 3.5rem);
+            border: 1px solid #cbd8eb; border-radius: 18px;
+            background:
+                radial-gradient(ellipse at top right, #d9e7fe, transparent 64%),
+                repeating-linear-gradient(90deg, transparent 0 39px, #2455bd0b 39px 40px),
+                #f7faff;
         }
-        [data-testid="stSidebar"] [role="radiogroup"] label {
-            min-height: 46px;
-            padding: 9px 10px !important;
-            margin: 3px 0;
-            border-radius: 9px;
+        .cd-search { padding-top: clamp(1rem, 5vh, 3rem); }
+        .cd-brief {
+            margin: .35rem 0 1rem;
+            padding: .3rem 0 .8rem;
+            border-bottom: 1px solid #cbd8eb;
         }
-        [data-testid="stMetric"] {
-            min-height: 138px;
-            background: linear-gradient(145deg, #192132, #141a26);
-            padding: 22px !important;
-            border: 1px solid #303a4e;
-            border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(0,0,0,.14);
+        .cd-brief h2 {
+            color: #192638;
+            font: 500 clamp(1.85rem, 5vw, 3.5rem)/1.06 Georgia, serif;
+            letter-spacing: -.04em;
         }
-        [data-testid="stMetricLabel"] p { font-size: 16px !important; }
-        [data-testid="stMetricValue"] { font-size: 34px !important; line-height: 1.2 !important; }
-        [data-testid="stForm"] {
-            padding: 24px !important;
-            border: 1px solid #303a4e !important;
-            border-radius: 14px !important;
-            background: #111722 !important;
+        .cd-brief p { color: #475a72; margin: .65rem 0 0; }
+        .cd-brief .cd-eyebrow { color: #2455bd; }
+        .cd-hero .cd-lead {
+            max-width: 45ch; margin: 1rem 0 0;
+            color: #475a72; line-height: 1.55;
         }
-        .stButton > button, .stFormSubmitButton > button {
-            min-height: 50px;
-            padding: 10px 22px;
-            font-size: 17px !important;
-            font-weight: 700 !important;
-            border-radius: 10px;
+        .cd-example-label {
+            color: #2455bd; margin-bottom: 0;
+            font: 650 .82rem/1.5 ui-monospace, monospace;
+            letter-spacing: .08em; text-transform: uppercase;
         }
-        input, textarea, button, select, [data-baseweb="select"], [role="radiogroup"] {
-            font: inherit !important;
-        }
-        .stTextInput input, .stTextArea textarea, [data-baseweb="select"] {
-            font-size: 18px !important;
-            min-height: 52px;
-        }
-        .stTextInput input, .stTextArea textarea {
-            padding: 12px 14px !important;
-        }
-        [data-testid="stAlert"] {
-            padding: 17px 19px !important;
-            border-radius: 12px !important;
-        }
-        [data-testid="stAlert"] p { font-size: 17px !important; }
-        [data-testid="stTabs"] button p { font-size: 17px !important; font-weight: 650 !important; }
-        [data-testid="stDataFrame"] {
-            font-size: 16px !important;
-            border: 1px solid #303a4e;
-            border-radius: 12px;
-            overflow: hidden;
-        }
-        hr { border-color: #30394d !important; }
-        @media (max-width: 900px) {
-            .block-container { width: calc(100% - 32px) !important; padding-top: 20px !important; }
-            .app-hero { padding: 24px; margin-bottom: 24px; }
-            .app-hero h1, h1 { font-size: 36px !important; }
-            .app-hero p, p, li, .stMarkdown p { font-size: 17px !important; }
-            [data-testid="stHorizontalBlock"] { flex-wrap: wrap; gap: .75rem; }
-            [data-testid="column"] { min-width: 260px !important; flex: 1 1 260px !important; }
-        }
-        @media (max-width: 600px) {
-            .block-container { width: calc(100% - 24px) !important; }
-            .app-hero h1, h1 { font-size: 32px !important; }
-            h2 { font-size: 27px !important; }
-            [data-testid="column"] { min-width: 100% !important; flex-basis: 100% !important; }
+        @media (max-width: 680px) {
+            .stMain .block-container { width: calc(100% - 28px); }
+            [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+            :is([data-testid="column"], [data-testid="stColumn"]) {
+                min-width: min(100%, 155px); flex-grow: 1;
+            }
         }
         </style>
         """,
         unsafe_allow_html=True,
     )
-    st.markdown(
-        """
-        <section class="app-hero">
-          <span class="hero-badge">Secure financial intelligence</span>
-          <h1>CreditDelta Guardian</h1>
-          <p>Explore evidence-backed SEC financial changes while a deterministic security
-          layer controls sensitive actions, approvals, and audit records.</p>
-        </section>
-        """,
-        unsafe_allow_html=True,
-    )
+    with st.container(key="cd_masthead"):
+        brand, security, account = st.columns(
+            [5, 2, 1.4], gap="small", vertical_alignment="center"
+        )
+        with brand:
+            st.markdown(
+                '<div class="cd-brand"><span class="cd-mark" aria-hidden="true">Δ</span>'
+                'CreditDelta</div>', unsafe_allow_html=True,
+            )
+        with security:
+            st.checkbox("Show security demos", key="workspace_security")
+        with account:
+            show_account()
+
+    advanced = st.session_state.workspace_security
+    pages = NAVIGATION + (SECURITY_NAVIGATION if advanced else ())
+    page = st.session_state.get("workspace_page", NAVIGATION[0])
+    if page not in pages:
+        page = NAVIGATION[0]
+        select_page(page)
+    navigation_row(NAVIGATION, page, "cd_primary_nav")
+    if advanced:
+        navigation_row(SECURITY_NAVIGATION, page, "cd_security_nav")
+        st.caption("Security demo files and history belong to this browser session.")
+
     sec, executor = get_sec_client(), get_session_executor()
-    with st.sidebar:
-        st.header("CreditDelta")
-        user = show_account()
-        st.divider()
-        advanced = st.checkbox("Show security demos", value=False)
-        pages = ["Ask CreditDelta", "Explore Companies", "My Reports"]
-        if advanced:
-            pages += ["Security Demo", "Pending Actions & History", "Test Results"]
-        page = st.radio("Navigate", pages, label_visibility="collapsed")
-        st.divider()
-        st.caption("My Reports stores private reports in your account.")
-        st.caption("Security demo files belong to this browser session.")
     if page == "Explore Companies":
         company_analysis(sec, executor)
     elif page == "Security Demo":

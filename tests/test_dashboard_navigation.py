@@ -27,7 +27,7 @@ def app(tmp_path, monkeypatch):
 
 
 def navigate(at, page):
-    next(x for x in at.radio if x.label == 'Navigate').set_value(page).run()
+    at.button(key=f'nav_{page}').click().run()
     assert not at.exception
 
 

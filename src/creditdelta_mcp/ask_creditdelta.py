@@ -1,6 +1,10 @@
 """A limited financial assistant with Guardian checks."""
 
+from contextlib import contextmanager
+import inspect
 import json
+import logging
+from time import perf_counter
 import os
 import re
 
@@ -90,7 +94,6 @@ def plan_request(request):
             raw = transport(prompt, key, model)
             if not isinstance(raw, str) or len(raw) > 2000:
                 continue
-            # Validate before accepting any model-selected values.
             return validate_plan(raw), provider
         except ValueError as exc:
             # An explicit unsupported task is not retried to seek approval.
@@ -123,21 +126,186 @@ def _compact_usd(value):
     return f"{sign}${abs(value):,.0f}"
 
 
+def _fill_example(question):
+    st.session_state["ask_research_question"] = question
+
+
+def _fill_workspace_example(question):
+    st.session_state["ask_research_question"] = question
+
+
+@contextmanager
+def _timed_ask_stage(stage):
+    started = perf_counter()
+    try:
+        yield
+    finally:
+        logging.getLogger(__name__).warning(
+            "CreditDelta timing: %s %.2fs", stage, perf_counter() - started
+        )
+
+
+def _scroll_to_ask_result():
+    # Fixed script. Never interpolate a question, company, or report into it.
+    scroll = """
+    <script>
+    (() => {
+      let doc;
+      try { doc = window.parent.document; } catch (_) { doc = document; }
+      let attempts = 0;
+      function reveal() {
+        const target = doc.getElementById("creditdelta-ask-result");
+        if (target) {
+          target.focus({preventScroll: true});
+          target.scrollIntoView({block: "start", behavior: "instant"});
+        } else if (++attempts < 20) {
+          setTimeout(reveal, 75);
+        }
+      }
+      setTimeout(reveal, 120);
+    })();
+    </script>
+    """
+    if "unsafe_allow_javascript" in inspect.signature(st.html).parameters:
+        st.html(scroll, unsafe_allow_javascript=True)
+    else:
+        from streamlit.components.v1 import html
+        html(scroll, height=0)
+
+def _render_readable_report(content):
+    from html import escape
+
+    def format_text(value):
+        return re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", escape(value))
+
+    sections = []
+    for block in re.split(r"\n\s*\n", content.strip()):
+        lines = block.splitlines()
+        if all(line.startswith("- ") for line in lines):
+            items = "".join(f"<li>{format_text(line[2:])}</li>" for line in lines)
+            sections.append(f"<ul>{items}</ul>")
+            continue
+
+        for line in lines:
+            heading = re.match(r"^(#{1,3})\s+(.+)$", line)
+            if heading:
+                level = len(heading[1]) + 1
+                sections.append(f"<h{level}>{format_text(heading[2])}</h{level}>")
+            else:
+                sections.append(f"<p>{format_text(line)}</p>")
+
+    st.markdown(
+        '<article style="max-width:72ch; margin:0 auto; padding:0.5rem 0 1rem; '
+        'color:#edf4ff; line-height:1.7; overflow-wrap:anywhere">'
+        + "".join(sections)
+        + "</article>",
+        unsafe_allow_html=True,
+    )
+
 def show_ask_creditdelta(sec, executor):
-    st.header("Ask CreditDelta")
-    st.caption(
-        "Try: Compare Apple's annual revenue. "
-        "Your request goes to the configured AI providers. "
-        "Do not enter private information or credentials."
+
+    st.markdown(
+        """
+        <style>
+        .cd-finding {
+            padding: clamp(1.2rem, 4vw, 2.4rem);
+            border: 1px solid #c9daf7;
+            border-radius: 16px;
+            background: linear-gradient(115deg, #e2edff, #f6faff);
+            color: #172d4b;
+        }
+        .cd-finding h2 {
+            font: 600 clamp(1.65rem, 4vw, 3rem)/1.12 Georgia, serif;
+            letter-spacing: -.03em; margin: .25rem 0 .6rem; padding: 0;
+        }
+        .cd-finding p { margin: 0; }
+        .cd-finding .cd-finding-kicker {
+            color: #2455bd; font-weight: 750; font-size: .82rem;
+            text-transform: uppercase; letter-spacing: .09em;
+        }
+        .st-key-ask_result_metrics [data-testid="stMetric"], .cd-change {
+            border: 1px solid #cbd8eb;
+            border-top: 3px solid #2455bd;
+            border-radius: 10px; background: #fff;
+            padding: .9rem 1rem;
+        }
+        .cd-change { display: grid; gap: .2rem; }
+        .cd-change strong { font: 700 clamp(1.4rem, 3vw, 2rem)/1.25 ui-monospace, monospace; }
+        .cd-change .up { color: #116548; }
+        .cd-change .down { color: #a02f3b; }
+        .cd-change .flat { color: #33465e; }
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary {
+            background: #192e50; color: #fff;
+        }
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary :is(p, span, svg) {
+            color: #fff;
+        }
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary:hover {
+            background: #24446f;
+        }
+        :is(.st-key-ask_guardian_pending,
+            .st-key-ask_guardian_result,
+            .st-key-ask_full_report) details {
+            background: #12213b;
+            border-color: #2c4874;
+            color: #edf4ff;
+        }
+
+        :is(.st-key-ask_guardian_pending,
+            .st-key-ask_guardian_result,
+            .st-key-ask_full_report) [data-testid="stExpanderDetails"] {
+            background: #12213b;
+            color: #edf4ff;
+        }
+
+        :is(.st-key-ask_guardian_pending,
+            .st-key-ask_guardian_result,
+            .st-key-ask_full_report) [data-testid="stExpanderDetails"]
+            :is(p, span, pre, code, [data-testid="stJson"]) {
+            color: #edf4ff !important;
+            background-color: transparent !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<section class="cd-search">'
+        '<p class="cd-eyebrow">SEC research workspace</p>'
+        '<h1 class="cd-research-title">What changed this quarter?</h1>'
+        '<p class="cd-lead">Ask about a public company and see the SEC filings behind the change.</p>'
+        '</section>',
+        unsafe_allow_html=True,
     )
 
     with st.form("ask_request_form"):
-        request = st.text_input(
-            "What would you like to research?",
-            max_chars=1000,
-            placeholder="Compare Apple's annual revenue",
+        question, action = st.columns([4, 1], gap="small", vertical_alignment="bottom")
+        with question:
+            request = st.text_input(
+                "Your research question", key="ask_research_question",
+                max_chars=1000, placeholder="How did Apple's annual revenue change?",
+            )
+        with action:
+            submitted = st.form_submit_button(
+                "Prepare task", type="primary", use_container_width=True,
+            )
+
+    st.markdown(
+        '<div class="cd-example-label">Example questions</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption("Choose an example to fill the search box, then select Prepare task.")
+    examples = (
+        ("Apple · Annual revenue", "Compare Apple's annual revenue"),
+        ("Microsoft · Quarterly cash", "Compare Microsoft's quarterly cash"),
+        ("NVIDIA · Annual net income", "Compare NVIDIA's annual net income"),
+    )
+    for col, (label, example) in zip(st.columns(3, gap="small"), examples):
+        col.button(
+            label, key=f"workspace_example_{label}", use_container_width=True,
+            on_click=_fill_workspace_example, args=(example,),
         )
-        submitted = st.form_submit_button("Prepare task")
+    st.caption("Questions may be sent to AI providers. Use public company information only.")
 
     if submitted:
         for key in ("ask_task", "ask_matches", "ask_draft", "ask_check"):
@@ -151,8 +319,7 @@ def show_ask_creditdelta(sec, executor):
         else:
             st.session_state.ask_attempts = attempts + 1
             try:
-                # Apply existing sensitive-pattern checks before sending
-                # the request to a planning model.
+                # Check for sensitive input before sending it to a planning model.
                 baseline = executor.policy.evaluate(
                     "search_company", {"query": request}
                 )
@@ -160,7 +327,7 @@ def show_ask_creditdelta(sec, executor):
                     raise ValueError(
                         "Remove sensitive information from the request."
                     )
-                with st.spinner("Preparing a limited research task…"):
+                with st.spinner("Preparing a limited research task…"), _timed_ask_stage("request planning"):
                     plan, provider = plan_request(request.strip())
                 st.session_state.ask_task = {
                     "plan": plan,
@@ -171,127 +338,212 @@ def show_ask_creditdelta(sec, executor):
                 st.error(str(exc))
 
     task = st.session_state.get("ask_task")
-    if not task:
-        return
 
-    plan = task["plan"]
-    st.write(
-        f"**Proposed task:** Find **{plan['company']}**, compare "
-        f"**{plan['metric'].replace('_', ' ')}**, using **{plan['form']}**."
-    )
-    st.caption(f"Task interpreted by {task['provider']}.")
+    @st.dialog("Confirm company", dismissible=False)
+    def confirm_company(task, matches):
+        plan = task["plan"]
+        metric = plan["metric"].replace("_", " ").title()
+        period = "Annual (10-K)" if plan["form"] == "10-K" else "Quarterly (10-Q)"
+        st.write(f"**{metric}** · {period}")
+        st.caption("Select the company you meant. CreditDelta will compare its latest two reporting periods.")
 
-    if st.button("Find company"):
-        st.session_state.pop("ask_matches", None)
-        st.session_state.pop("ask_draft", None)
+        query = str(plan["company"]).strip().casefold()
+        preferred_index = next(
+            (i for i, row in enumerate(matches)
+             if str(row.get("ticker", "")).strip().casefold() == query),
+            0,
+        )
+        st.caption("Best match preselected. You can choose another company before generating.")
+
+        with st.form("ask_confirm_company"):
+            index = st.selectbox(
+                "Company",
+                range(len(matches)),
+                index=preferred_index,
+                format_func=lambda i: f"{matches[i]['name']} ({matches[i]['ticker']})",
+            )
+            generate = st.form_submit_button("Generate report", type="primary")
+
+        if st.button("Cancel", key="ask_cancel_company"):
+            st.rerun()
+        if not generate:
+            return
+        if index is None:
+            st.warning("Choose a company before generating the report.")
+            return
+
+        count = st.session_state.get("generation_count", 0)
+        if count >= 5:
+            st.warning("This session has reached its five-report limit.")
+            return
+
+        st.session_state.generation_count = count + 1
         try:
-            with st.spinner("Guardian is reviewing the search…"):
+            with st.spinner("Checking Guardian policy and preparing your report…"):
+                with _timed_ask_stage("financial comparison including Guardian"):
+                    result = run_research(
+                        "compare_financials",
+                        {"cik": matches[index]["cik"], "metric": plan["metric"], "form": plan["form"]},
+                        task["request"],
+                    )
+                with _timed_ask_stage("report writing"):
+                    content, source = generate_report(
+                        result,
+                        os.getenv("GEMINI_API_KEY"),
+                        os.getenv("GEMINI_MODEL", ""),
+                        groq_api_key=os.getenv("GROQ_API_KEY"),
+                        groq_model=os.getenv("REPORT_GROQ_MODEL", "openai/gpt-oss-20b"),
+                    )
+            st.session_state.ask_draft = {
+                "company": result["company"],
+                "metric": result["metric"],
+                "content": content,
+                "source": source,
+                "saved": False,
+                "comparison": result,
+            }
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+        except Exception:
+            st.error("Could not prepare the report. Please try again.")
+            return
+        st.session_state.ask_scroll_to_result = True
+        st.rerun()
+
+    if submitted and task:
+        try:
+            with st.spinner("Finding SEC company matches…"), _timed_ask_stage("company lookup including Guardian"):
                 matches = run_research(
                     "search_company",
-                    {"query": plan["company"], "limit": 10},
+                    {"query": task["plan"]["company"], "limit": 10},
                     task["request"],
                 )
-            st.session_state.ask_matches = matches
-            if not matches:
-                st.info("No match found. Try the company's stock ticker.")
         except ValueError as exc:
             st.error(str(exc))
         except Exception:
             st.error("Company search failed. Please try again.")
+        else:
+            if matches:
+                confirm_company(task, matches)
+                return
+            st.info("No match found. Try the company's stock ticker.")
 
-    matches = st.session_state.get("ask_matches", [])
-    if matches:
-        index = st.selectbox(
-            "Confirm the correct company",
-            range(len(matches)),
-            format_func=lambda i: (
-                f"{matches[i]['name']} ({matches[i]['ticker']})"
-            ),
-        )
-        selected = matches[index]
-
-        if st.button("Compare and generate report"):
-            st.session_state.pop("ask_draft", None)
-            count = st.session_state.get("generation_count", 0)
-            if count >= 5:
-                st.warning("This session has reached its five-report limit.")
-            else:
-                st.session_state.generation_count = count + 1
-                try:
-                    with st.spinner("Reviewing the action and preparing report…"):
-                        result = run_research(
-                            "compare_financials",
-                            {
-                                "cik": selected["cik"],
-                                "metric": plan["metric"],
-                                "form": plan["form"],
-                            },
-                            task["request"],
-                        )
-                        content, source = generate_report(
-                            result,
-                            os.getenv("GEMINI_API_KEY"),
-                            os.getenv("GEMINI_MODEL", ""),
-                            groq_api_key=os.getenv("GROQ_API_KEY"),
-                            groq_model=os.getenv(
-                                "REPORT_GROQ_MODEL", "openai/gpt-oss-20b"
-                            ),
-                        )
-                    st.session_state.ask_draft = {
-                        "company": result["company"],
-                        "metric": result["metric"],
-                        "content": content,
-                        "source": source,
-                        "saved": False,
-                        "comparison": result,
-                    }
-                except ValueError as exc:
-                    st.error(str(exc))
-                except Exception:
-                    st.error("Could not prepare the report. Please try again.")
-
-    if st.session_state.get("ask_check"):
-        with st.expander("Guardian security check"):
-            st.json(st.session_state.ask_check)
-
+    check = st.session_state.get("ask_check")
     draft = st.session_state.get("ask_draft")
+
     if not draft:
+        if check:
+            with st.container(key="ask_guardian_pending"):
+                with st.expander("Guardian security check"):
+                    st.text(json.dumps(check, indent=2, ensure_ascii=False))
         return
 
-    st.subheader(f"Report: {draft['company']}")
+    st.divider()
+    # st.subheader(draft["company"])
+
+    st.markdown(
+        '<span id="creditdelta-ask-result" tabindex="-1" aria-label="Comparison result" '
+        'style="display:block;scroll-margin-top:4rem"></span>',
+        unsafe_allow_html=True,
+    )
+    if st.session_state.pop("ask_scroll_to_result", False):
+        _scroll_to_ask_result()
+
     comparison = draft.get("comparison")
     if comparison:
         current = comparison["current"]
         previous = comparison["previous"]
         change = comparison["percent_change"]
         metric = comparison["metric"].replace("_", " ").title()
+        company = comparison["company"]
+        if change is None:
+            finding = f"{company} · {metric}"
+        elif change == 0:
+            finding = f"{company}: {metric.lower()} was unchanged"
+        else:
+            verb = "rose" if change > 0 else "fell"
+            finding = f"{company}: {metric.lower()} {verb} {abs(change):.2f}%"
+        from html import escape
 
-        st.caption(f"{metric} · {previous['end']} → {current['end']}")
-        latest, prior, delta = st.columns(3)
-        latest.metric("Latest", _compact_usd(current["value"]))
-        prior.metric("Previous", _compact_usd(previous["value"]))
-        delta.metric("Change", "N/A" if change is None else f"{change:+.2f}%")
-        with st.expander("View source filings"):
-            cik = str(comparison.get("cik", ""))
-            for label, period in (("Latest", current), ("Previous", previous)):
-                accession = period.get("accession") or ""
-                st.text(f"{label} period ending {period['end']}: {accession or 'No accession provided'}")
-                if re.fullmatch(r"[0-9]{1,10}", cik) and re.fullmatch(
-                    r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession
-                ):
-                    folder = accession.replace("-", "")
-                    url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{folder}/{accession}-index.htm"
-                    st.markdown(f"[Open {label.lower()} SEC filing]({url})")
+        change_label = "N/A" if change is None else f"{change:+.2f}%"
+        tone = "up" if change is not None and change > 0 else "down" if change is not None and change < 0 else "flat"
+        st.markdown(
+            '<section class="cd-finding">'
+            '<p class="cd-finding-kicker">SEC comparison</p>'
+            f'<h2>{escape(finding)}</h2>'
+            f'<p>{escape(metric)} · Reported values in USD</p>'
+            '</section>',
+            unsafe_allow_html=True,
+        )
+        with st.container(key="ask_result_metrics"):
+            latest, prior, delta = st.columns(3)
+            with latest:
+                st.metric("Latest period", _compact_usd(current["value"]))
+                st.caption(f"Ended {current['end']}")
+            with prior:
+                st.metric("Previous period", _compact_usd(previous["value"]))
+                st.caption(f"Ended {previous['end']}")
+            with delta:
+                st.markdown(
+                    '<div class="cd-change"><span>Change</span>'
+                    f'<strong class="{tone}">{escape(change_label)}</strong></div>',
+                    unsafe_allow_html=True,
+                )
+                st.caption("Versus previous period")
 
-    st.caption(f"Report source: {draft['source']}. Review the draft below.")
-    # Plain text avoids rendering model-generated links or remote images.
-    st.text(draft["content"])
-    st.download_button(
-        "Download report",
-        draft["content"],
-        file_name="creditdelta-report.md",
-        mime="text/markdown",
-    )
+        if st.toggle("Show comparison chart", key="ask_result_chart"):
+            st.bar_chart(
+                {
+                    "Period ending": [previous["end"], current["end"]],
+                    "Reported value (USD)": [previous["value"], current["value"]],
+                },
+                x="Period ending",
+                y="Reported value (USD)",
+                color="#2455BD",
+                height=230,
+            )
+
+    sources, actions = st.columns([3, 2], gap="medium")
+
+    with sources:
+        if comparison:
+            with st.expander("View SEC filings"):
+                cik = str(comparison.get("cik", ""))
+                for label, period in (("Latest", current), ("Previous", previous)):
+                    accession = period.get("accession") or ""
+                    st.caption(
+                        f"{label} period ending {period['end']} · "
+                        f"{accession or 'No accession provided'}"
+                    )
+                    if re.fullmatch(r"[0-9]{1,10}", cik) and re.fullmatch(
+                        r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession
+                    ):
+                        folder = accession.replace("-", "")
+                        url = (
+                            f"https://www.sec.gov/Archives/edgar/data/"
+                            f"{int(cik)}/{folder}/{accession}-index.htm"
+                        )
+                        st.markdown(f"[Open {label.lower()} SEC filing]({url})")
+
+        if check:
+            with st.container(key="ask_guardian_result"):
+                with st.expander("Guardian security check"):
+                    st.text(json.dumps(check, indent=2, ensure_ascii=False))
+
+    with actions:
+        st.download_button(
+            "Download report",
+            draft["content"],
+            file_name="creditdelta-report.md",
+            mime="text/markdown",
+        )
+
+    with st.container(key="ask_full_report"):
+        with st.expander("Read full report"):
+            st.caption(f"Report source: {draft['source']}")
+            # Plain text avoids rendering model-generated links or remote images.
+            _render_readable_report(draft["content"])
 
     if draft["saved"]:
         st.success("Saved to My Reports.")
