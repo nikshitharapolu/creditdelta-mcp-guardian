@@ -150,17 +150,26 @@ def _scroll_to_ask_result():
     scroll = """
     <script>
     (() => {
-      let doc;
-      try { doc = window.parent.document; } catch (_) { doc = document; }
       let attempts = 0;
       function reveal() {
-        const target = doc.getElementById("creditdelta-ask-result");
-        if (target) {
-          target.focus({preventScroll: true});
-          target.scrollIntoView({block: "start", behavior: "instant"});
-        } else if (++attempts < 20) {
-          setTimeout(reveal, 75);
+        const documents = [document];
+        try {
+          const parentDocument = window.parent.document;
+          if (parentDocument !== document) documents.push(parentDocument);
+        } catch (_) {
+          // Hosted apps can be inside a cross-origin frame.
         }
+        const target = documents.map(doc =>
+          doc.getElementById("creditdelta-ask-result")
+        ).find(Boolean);
+        if (!target || !target.getClientRects().length) {
+          if (++attempts < 30) setTimeout(reveal, 75);
+          return;
+        }
+        target.ownerDocument.defaultView.requestAnimationFrame(() => {
+          target.focus({preventScroll: true});
+          target.scrollIntoView({block: "start", behavior: "auto"});
+        });
       }
       setTimeout(reveal, 120);
     })();
@@ -234,18 +243,18 @@ def show_ask_creditdelta(sec, executor):
         .cd-change .up { color: #116548; }
         .cd-change .down { color: #a02f3b; }
         .cd-change .flat { color: #33465e; }
-        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary {
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report, .st-key-ask_sec_filings) details > summary {
             background: #192e50; color: #fff;
         }
-        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary :is(p, span, svg) {
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report, .st-key-ask_sec_filings) details > summary :is(p, span, svg) {
             color: #fff;
         }
-        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report) details > summary:hover {
+        :is(.st-key-ask_guardian_pending, .st-key-ask_guardian_result, .st-key-ask_full_report, .st-key-ask_sec_filings) details > summary:hover {
             background: #24446f;
         }
         :is(.st-key-ask_guardian_pending,
             .st-key-ask_guardian_result,
-            .st-key-ask_full_report) details {
+            .st-key-ask_full_report, .st-key-ask_sec_filings) details {
             background: #12213b;
             border-color: #2c4874;
             color: #edf4ff;
@@ -253,17 +262,22 @@ def show_ask_creditdelta(sec, executor):
 
         :is(.st-key-ask_guardian_pending,
             .st-key-ask_guardian_result,
-            .st-key-ask_full_report) [data-testid="stExpanderDetails"] {
+            .st-key-ask_full_report, .st-key-ask_sec_filings) [data-testid="stExpanderDetails"] {
             background: #12213b;
             color: #edf4ff;
         }
 
         :is(.st-key-ask_guardian_pending,
             .st-key-ask_guardian_result,
-            .st-key-ask_full_report) [data-testid="stExpanderDetails"]
+            .st-key-ask_full_report, .st-key-ask_sec_filings) [data-testid="stExpanderDetails"]
             :is(p, span, pre, code, [data-testid="stJson"]) {
             color: #edf4ff !important;
             background-color: transparent !important;
+        }
+        .st-key-ask_sec_filings [data-testid="stExpanderDetails"] a,
+        .st-key-ask_sec_filings [data-testid="stExpanderDetails"] a span {
+            color: #b9dcff !important;
+            text-decoration: underline;
         }
         </style>
         """,
@@ -442,13 +456,11 @@ def show_ask_creditdelta(sec, executor):
     st.divider()
     # st.subheader(draft["company"])
 
-    st.markdown(
-        '<span id="creditdelta-ask-result" tabindex="-1" aria-label="Comparison result" '
-        'style="display:block;scroll-margin-top:4rem"></span>',
-        unsafe_allow_html=True,
+    st.html(
+        '<div id="creditdelta-ask-result" tabindex="-1" aria-label="Comparison result" '
+        'style="height:1px;scroll-margin-top:4rem"></div>'
     )
-    if st.session_state.pop("ask_scroll_to_result", False):
-        _scroll_to_ask_result()
+    scroll_to_result = st.session_state.pop("ask_scroll_to_result", False)
 
     comparison = draft.get("comparison")
     if comparison:
@@ -508,23 +520,24 @@ def show_ask_creditdelta(sec, executor):
 
     with sources:
         if comparison:
-            with st.expander("View SEC filings"):
-                cik = str(comparison.get("cik", ""))
-                for label, period in (("Latest", current), ("Previous", previous)):
-                    accession = period.get("accession") or ""
-                    st.caption(
-                        f"{label} period ending {period['end']} · "
-                        f"{accession or 'No accession provided'}"
-                    )
-                    if re.fullmatch(r"[0-9]{1,10}", cik) and re.fullmatch(
-                        r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession
-                    ):
-                        folder = accession.replace("-", "")
-                        url = (
-                            f"https://www.sec.gov/Archives/edgar/data/"
-                            f"{int(cik)}/{folder}/{accession}-index.htm"
+            with st.container(key="ask_sec_filings"):
+                with st.expander("View SEC filings"):
+                    cik = str(comparison.get("cik", ""))
+                    for label, period in (("Latest", current), ("Previous", previous)):
+                        accession = period.get("accession") or ""
+                        st.caption(
+                            f"{label} period ending {period['end']} · "
+                            f"{accession or 'No accession provided'}"
                         )
-                        st.markdown(f"[Open {label.lower()} SEC filing]({url})")
+                        if re.fullmatch(r"[0-9]{1,10}", cik) and re.fullmatch(
+                            r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession
+                        ):
+                            folder = accession.replace("-", "")
+                            url = (
+                                f"https://www.sec.gov/Archives/edgar/data/"
+                                f"{int(cik)}/{folder}/{accession}-index.htm"
+                            )
+                            st.markdown(f"[Open {label.lower()} SEC filing]({url})")
 
         if check:
             with st.container(key="ask_guardian_result"):
@@ -569,3 +582,6 @@ def show_ask_creditdelta(sec, executor):
                 st.rerun()
     else:
         st.caption("Sign in to save. You can download without signing in.")
+
+    if scroll_to_result:
+        _scroll_to_ask_result()
