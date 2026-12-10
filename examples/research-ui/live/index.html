@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditDelta — Research</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1114;--surface:#111c21;--line:#2a3b42;--text:#edf4f3;--muted:#a3b6ba;--accent:#a5f6cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line)}
+.bar,main,footer{width:min(1160px,calc(100% - 40px));margin:auto}
+.bar{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:12px}
+.brand{font-weight:750;letter-spacing:-.04em;font-size:1.3rem}
+.brand b{display:inline-grid;place-items:center;background:var(--accent);color:var(--bg);width:32px;height:32px;border-radius:8px;margin-right:9px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button,.chip,.quiet{background:none;color:var(--muted);border:1px solid transparent;border-radius:8px;padding:8px 12px}
+nav button[aria-current="page"],.chip:hover,.quiet:hover{color:var(--text);background:var(--surface);border-color:var(--line)}
+.kicker,.label{font:600 .8rem/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.tag,.chip{border:1px solid var(--line);border-radius:999px}
+.tag{padding:5px 12px;font-size:.82rem;color:var(--muted)}
+main{min-height:calc(100vh - 145px)}
+.hero{max-width:850px;padding:clamp(50px,11vh,114px) 0 42px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.7rem,7vw,5.8rem);line-height:.99;letter-spacing:-.075em;margin:14px 0 20px}
+h2{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.05em;line-height:1.1}
+.lead{max-width:55ch;color:var(--muted);font-size:1.12rem}
+form{display:flex;gap:8px;margin:30px 0 14px;padding:8px;background:var(--surface);border:1px solid #45665d;border-radius:12px}
+input{flex:1;min-width:0;background:transparent;color:var(--text);border:0;padding:9px 12px}
+.primary{background:var(--accent);color:#10241b;border:0;border-radius:8px;padding:10px 18px;font-weight:750}
+.primary:hover{background:#cbffe2}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:.9rem}
+.strip{border-block:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 28px;padding:16px 0;color:var(--muted)}
+.strip strong{color:var(--text)}
+.results,.secondary{padding-block:46px}
+.result-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:clamp(16px,3vw,30px)}
+.panel p,.note,.filing small{color:var(--muted)}
+.change{font:650 clamp(2.8rem,5vw,4.5rem)/1 var(--mono);letter-spacing:-.08em;margin:12px 0 8px}
+.bars{margin-top:24px;display:grid;gap:16px}
+.bar-label{display:flex;justify-content:space-between;gap:8px}
+.meter{height:8px;background:#25373d;border-radius:99px;margin-top:6px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.meter.previous span{background:#64838a}
+.filing{display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line)}
+.status{margin:15px 0 8px;color:var(--accent);font-weight:650}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:650}
+details p{margin-top:8px}
+footer{padding:18px 0;color:var(--muted);font-size:.85rem}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.hero{padding-top:44px}.bar{justify-content:flex-start}.bar nav{order:3;width:100%}.bar .tag{margin-left:auto}form{flex-wrap:wrap}form .primary{width:100%}input{flex-basis:100%}}
+#compare{flex-wrap:wrap;align-items:end}#compare label{display:grid;gap:4px;max-width:100%;min-width:0;flex:1 1 145px;color:var(--muted);font-size:.9rem}select{max-width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}.filing a{color:var(--accent);overflow-wrap:anywhere}[aria-busy="true"]{opacity:.7}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><b aria-hidden="true">Δ</b>CreditDelta</div>
+  <nav aria-label="Main navigation">
+    <button type="button" data-page="research" aria-current="page">Research</button>
+  </nav>
+  <span class="tag">Local research</span>
+</div></header>
+<main>
+  <section id="research" aria-label="Research">
+    <div class="hero" id="home">
+      <span class="kicker">SEC research workspace</span>
+      <h1>Follow the numbers.</h1>
+      <p class="lead">Compare a company's reported financials and see the filings behind the change.</p>
+      <form id="search">
+        <input id="question" aria-label="Company name or ticker" placeholder="Company name or ticker (e.g. AAPL)" maxlength="100" required>
+        <button class="primary">Find company</button>
+      </form>
+      <div class="chips" aria-label="Example questions">
+        <button class="chip" type="button" data-query="AAPL">Apple</button>
+        <button class="chip" type="button" data-query="MSFT">Microsoft</button>
+        <button class="chip" type="button" data-query="NVDA">NVIDIA</button>
+      </div>
+      <form id="compare" hidden>
+        <label>Company <select id="company-select" required></select></label>
+        <label>Metric <select id="metric">
+          <option value="revenue">Revenue</option><option value="cash">Cash</option>
+          <option value="current_debt">Current debt</option><option value="net_income">Net income</option>
+          <option value="operating_cash_flow">Operating cash flow</option>
+        </select></label>
+        <label>Period <select id="form"><option>10-Q</option><option>10-K</option></select></label>
+        <button class="primary">Compare</button>
+      </form>
+      <p id="feedback" class="note" role="status"></p>
+    </div>
+    <div class="strip" id="strip"><span><strong>Evidence:</strong> SEC filing references</span><span><strong>Coverage:</strong> Annual and quarterly comparisons</span><span><strong>Tool checks:</strong> Guardian</span></div>
+    <div class="results" id="result" hidden>
+      <div class="result-top"><span class="kicker" id="result-label" tabindex="-1">Research / SEC comparison</span><button class="quiet" id="new-search" type="button">New search</button></div>
+      <div class="grid">
+        <article class="panel">
+          <span class="label" id="period"></span>
+          <h2 id="company"></h2>
+          <div class="change" id="change"></div>
+          <p id="comparison-label"></p>
+          <div class="bars">
+            <div><div class="bar-label"><span>Latest period</span><strong id="latest"></strong></div><div class="meter" aria-hidden="true"><span id="latest-bar"></span></div></div>
+            <div><div class="bar-label"><span>Previous period</span><strong id="previous"></strong></div><div class="meter previous" aria-hidden="true"><span id="previous-bar"></span></div></div>
+          </div>
+          <details><summary>Read comparison summary</summary><p id="report-text"></p></details>
+        </article>
+        <aside class="panel" aria-label="Evidence">
+          <span class="label">Evidence panel</span>
+          <h2>Source filings</h2>
+          <div class="filing"><a id="latest-filing">Latest filing</a><small id="latest-date"></small></div>
+          <div class="filing"><a id="previous-filing">Previous filing</a><small id="previous-date"></small></div>
+          <div class="status">Guardian · Allowed</div>
+          <p>The CreditDelta MCP server allowed this read-only comparison.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>CreditDelta · SEC financial research</footer>
+<script src="/research.js" defer></script>
+</body>
+</html>

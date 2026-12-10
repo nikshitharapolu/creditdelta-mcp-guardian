@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditDelta — Research preview</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1114;--surface:#111c21;--line:#2a3b42;--text:#edf4f3;--muted:#a3b6ba;--accent:#a5f6cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--line)}
+.bar,main,footer{width:min(1160px,calc(100% - 40px));margin:auto}
+.bar{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:12px}
+.brand{font-weight:750;letter-spacing:-.04em;font-size:1.3rem}
+.brand b{display:inline-grid;place-items:center;background:var(--accent);color:var(--bg);width:32px;height:32px;border-radius:8px;margin-right:9px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button,.chip,.quiet{background:none;color:var(--muted);border:1px solid transparent;border-radius:8px;padding:8px 12px}
+nav button[aria-current="page"],.chip:hover,.quiet:hover{color:var(--text);background:var(--surface);border-color:var(--line)}
+.kicker,.label{font:600 .8rem/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.tag,.chip{border:1px solid var(--line);border-radius:999px}
+.tag{padding:5px 12px;font-size:.82rem;color:var(--muted)}
+main{min-height:calc(100vh - 145px)}
+.hero{max-width:850px;padding:clamp(50px,11vh,114px) 0 42px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.7rem,7vw,5.8rem);line-height:.99;letter-spacing:-.075em;margin:14px 0 20px}
+h2{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.05em;line-height:1.1}
+.lead{max-width:55ch;color:var(--muted);font-size:1.12rem}
+form{display:flex;gap:8px;margin:30px 0 14px;padding:8px;background:var(--surface);border:1px solid #45665d;border-radius:12px}
+input{flex:1;min-width:0;background:transparent;color:var(--text);border:0;padding:9px 12px}
+.primary{background:var(--accent);color:#10241b;border:0;border-radius:8px;padding:10px 18px;font-weight:750}
+.primary:hover{background:#cbffe2}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:.9rem}
+.strip{border-block:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 28px;padding:16px 0;color:var(--muted)}
+.strip strong{color:var(--text)}
+.results,.secondary{padding-block:46px}
+.result-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:clamp(16px,3vw,30px)}
+.panel p,.note,.filing small{color:var(--muted)}
+.change{font:650 clamp(2.8rem,5vw,4.5rem)/1 var(--mono);letter-spacing:-.08em;margin:12px 0 8px}
+.bars{margin-top:24px;display:grid;gap:16px}
+.bar-label{display:flex;justify-content:space-between;gap:8px}
+.meter{height:8px;background:#25373d;border-radius:99px;margin-top:6px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.meter.previous span{background:#64838a}
+.filing{display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line)}
+.status{margin:15px 0 8px;color:var(--accent);font-weight:650}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:650}
+details p{margin-top:8px}
+footer{padding:18px 0;color:var(--muted);font-size:.85rem}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.hero{padding-top:44px}.bar{justify-content:flex-start}.bar nav{order:3;width:100%}.bar .tag{margin-left:auto}form{flex-wrap:wrap}form .primary{width:100%}input{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><b aria-hidden="true">Δ</b>CreditDelta</div>
+  <nav aria-label="Main navigation">
+    <button type="button" data-page="research" aria-current="page">Research</button>
+    <button type="button" data-page="companies">Companies</button>
+    <button type="button" data-page="reports">My Reports</button>
+  </nav>
+  <span class="tag">Design preview</span>
+</div></header>
+<main>
+  <section id="research" aria-label="Research">
+    <div class="hero" id="home">
+      <span class="kicker">SEC research workspace</span>
+      <h1>Follow the numbers.</h1>
+      <p class="lead">Compare a company's reported financials and see the filings behind the change.</p>
+      <form id="search">
+        <input id="question" aria-label="Research question" placeholder="How did Apple’s quarterly revenue change?" required>
+        <button class="primary">Show sample comparison</button>
+      </form>
+      <div class="chips" aria-label="Example questions">
+        <button class="chip" type="button" data-question="Compare Apple’s quarterly revenue">Apple · Quarterly revenue</button>
+        <button class="chip" type="button" data-question="Compare Microsoft’s annual revenue">Microsoft · Annual revenue</button>
+        <button class="chip" type="button" data-question="Compare NVIDIA’s quarterly cash">NVIDIA · Quarterly cash</button>
+      </div>
+      <p id="feedback" class="note" role="status"></p>
+    </div>
+    <div class="strip" id="strip"><span><strong>Evidence:</strong> SEC filing references</span><span><strong>Coverage:</strong> Annual and quarterly comparisons</span><span><strong>Tool checks:</strong> Guardian</span></div>
+    <div class="results" id="result" hidden>
+      <div class="result-top"><span class="kicker" id="result-label" tabindex="-1">Research / Sample comparison</span><button class="quiet" id="new-search" type="button">New search</button></div>
+      <div class="grid">
+        <article class="panel">
+          <span class="label" id="period"></span>
+          <h2 id="company"></h2>
+          <div class="change" id="change"></div>
+          <p id="comparison-label"></p>
+          <div class="bars">
+            <div><div class="bar-label"><span>Latest period</span><strong id="latest"></strong></div><div class="meter" aria-hidden="true"><span id="latest-bar"></span></div></div>
+            <div><div class="bar-label"><span>Previous period</span><strong id="previous"></strong></div><div class="meter previous" aria-hidden="true"><span id="previous-bar"></span></div></div>
+          </div>
+          <details><summary>Read sample report</summary><p id="report-text"></p></details>
+        </article>
+        <aside class="panel" aria-label="Evidence">
+          <span class="label">Evidence panel</span>
+          <h2>Source filings</h2>
+          <div class="filing"><strong id="latest-filing"></strong><small>Latest period · illustrative reference</small></div>
+          <div class="filing"><strong id="previous-filing"></strong><small>Previous period · illustrative reference</small></div>
+          <div class="status">Guardian · Allowed (example)</div>
+          <p>Illustrates a read-only comparison. No policy check or SEC lookup runs in this preview.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+  <section class="secondary" id="companies" hidden><span class="kicker">Sample coverage</span><h2>Companies</h2><p class="note">Open a sample comparison to explore the results layout.</p><div class="chips" id="company-list"></div></section>
+  <section class="secondary" id="reports" hidden><span class="kicker">Research library</span><h2>My Reports</h2><p class="note">This preview has no account or saved reports.</p></section>
+</main>
+<footer>CreditDelta · Interface preview with illustrative figures. No live data or accounts.</footer>
+<script>
+const $ = id => document.getElementById(id);
+const fixtures = [
+  {name:'Apple',ticker:'AAPL',match:/\b(apple|aapl)\b/i,metric:'Revenue',latest:109.4,previous:111.2,period:'Quarterly',form:'10-Q'},
+  {name:'Microsoft',ticker:'MSFT',match:/\b(microsoft|msft)\b/i,metric:'Revenue',latest:245.1,previous:212.3,period:'Annual',form:'10-K'},
+  {name:'NVIDIA',ticker:'NVDA',match:/\b(nvidia|nvda)\b/i,metric:'Cash',latest:14.5,previous:13.6,period:'Quarterly',form:'10-Q'}
+];
+function page(id) {
+  for (const name of ['research','companies','reports']) $(name).hidden = name !== id;
+  document.querySelectorAll('[data-page]').forEach(button => {
+    if (button.dataset.page === id) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+}
+const usd = value => '$' + value.toFixed(1) + 'B';
+function showResult(data) {
+  page('research');
+  const pct = ((data.latest - data.previous) / data.previous) * 100;
+  const change = (pct > 0 ? '+' : '') + pct.toFixed(2) + '%';
+  const max = Math.max(data.latest, data.previous);
+  $('company').textContent = data.name + ' · ' + data.ticker;
+  $('period').textContent = data.period + ' comparison · ' + data.form;
+  $('change').textContent = change;
+  $('comparison-label').textContent = data.metric + ' versus previous period · sample data';
+  $('latest').textContent = usd(data.latest);
+  $('previous').textContent = usd(data.previous);
+  $('latest-bar').style.width = (data.latest / max * 100) + '%';
+  $('previous-bar').style.width = (data.previous / max * 100) + '%';
+  $('latest-filing').textContent = data.form + ' · Current period';
+  $('previous-filing').textContent = data.form + ' · Prior period';
+  $('report-text').textContent = 'In this illustration, ' + data.name + ' changed from ' + usd(data.previous) + ' to ' + usd(data.latest) + ' (' + change + ') for ' + data.metric.toLowerCase() + '.';
+  $('home').hidden = $('strip').hidden = true;
+  $('result').hidden = false;
+  $('result-label').focus();
+}
+document.querySelectorAll('[data-page]').forEach(button => button.onclick = () => page(button.dataset.page));
+document.querySelectorAll('[data-question]').forEach(button => button.onclick = () => {
+  $('question').value = button.dataset.question;
+  $('feedback').textContent = '';
+  $('question').focus();
+});
+$('search').onsubmit = event => {
+  event.preventDefault();
+  const query = $('question').value;
+  const data = fixtures.find(row => row.match.test(query));
+  if (data) showResult(data);
+  else $('feedback').textContent = 'Sample comparisons are available for Apple, Microsoft, and NVIDIA.';
+};
+$('new-search').onclick = () => {
+  $('result').hidden = true;
+  $('home').hidden = $('strip').hidden = false;
+  $('question').focus();
+};
+for (const row of fixtures) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'chip';
+  button.textContent = row.name + ' · ' + row.ticker;
+  button.onclick = () => showResult(row);
+  $('company-list').append(button);
+}
+</script>
+</body>
+</html>
